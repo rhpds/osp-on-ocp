@@ -79,7 +79,11 @@
   delay: 10
   delegate_to: "{{ ocp4_workload_rhoso_deployment_bastion_host }}"
 
+# The upstream Subscription uses installPlanApproval: Automatic, so OLM
+# approves the plan itself and this becomes a no-op. Kept, and made
+# conditional, so the role still works if it is switched back to Manual.
 - name: Approve the OpenStack operator install plan
+  when: not (_ocp4_workload_rhoso_deployment_install_plans.resources[0].spec.approved | default(false))
   kubernetes.core.k8s:
     state: present
     definition:

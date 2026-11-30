@@ -25,17 +25,47 @@
   changed_when: true
   notify: Restart nfs-server
 
+# The storage interface name is image dependent: RHEL 9 images present ethX,
+# RHEL 10 images use predictable names (enp2s0). Creating a profile bound to a
+# device that does not exist succeeds silently and leaves the NFS server
+# without a storage address, which only surfaces later as Cinder and Glance
+# failing to mount their shares. Check first and say so plainly.
+- name: Check the storage interface exists on the NFS server
+  ansible.builtin.raw: >-
+    ip -o link show {{ ocp4_workload_rhoso_deployment_nfs_server_interface }}
+  delegate_to: "{{ ocp4_workload_rhoso_deployment_nfs_server_host }}"
+  become: true
+  register: _ocp4_workload_rhoso_deployment_nfs_iface
+  changed_when: false
+  failed_when: false
+
+- name: Fail when the storage interface is missing
+  ansible.builtin.fail:
+    msg: >-
+      Interface '{{ ocp4_workload_rhoso_deployment_nfs_server_interface }}'
+      not found on {{ ocp4_workload_rhoso_deployment_nfs_server_host }}.
+      Set ocp4_workload_rhoso_deployment_nfs_server_interface to the real
+      name - RHEL 10 images use enp2s0 rather than eth1. Run
+      'ip -br addr' on the host to check.
+  when: _ocp4_workload_rhoso_deployment_nfs_iface.rc != 0
+
 - name: Configure static network interface on NFS server
   ansible.builtin.raw: >-
-    nmcli con show "static-eth1" 2>/dev/null ||
-    nmcli con add con-name "static-eth1" ifname eth1
+    nmcli con show "{{ ocp4_workload_rhoso_deployment_nfs_server_connection }}" 2>/dev/null ||
+    nmcli con add con-name "{{ ocp4_workload_rhoso_deployment_nfs_server_connection }}"
+    ifname {{ ocp4_workload_rhoso_deployment_nfs_server_interface }}
     type ethernet ip4 {{ ocp4_workload_rhoso_deployment_nfs_server_ip }}/24
   delegate_to: "{{ ocp4_workload_rhoso_deployment_nfs_server_host }}"
   become: true
   changed_when: true
 
+# Never delete a profile by its auto-generated name. 'Wired connection 1'
+# belongs to the first NIC, which is the management interface carrying this
+# very SSH session; deleting it drops the connection and leaves the VM
+# unreachable, recoverable only by rebooting it from the hosting cluster.
 - name: Activate static network connection on NFS server
-  ansible.builtin.raw: nmcli con up "static-eth1"
+  ansible.builtin.raw: >-
+    nmcli con up "{{ ocp4_workload_rhoso_deployment_nfs_server_connection }}"
   delegate_to: "{{ ocp4_workload_rhoso_deployment_nfs_server_host }}"
   become: true
   changed_when: true

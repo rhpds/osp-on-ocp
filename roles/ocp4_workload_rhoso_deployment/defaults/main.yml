@@ -121,6 +121,10 @@ ocp4_workload_rhoso_deployment_uuid_replacement_files:
 # NFS server
 # ============================================================================
 ocp4_workload_rhoso_deployment_nfs_server_ip: "172.18.0.13"
+# Storage interface on the NFS server. RHEL 9 images present ethX; RHEL 10
+# images use predictable names, so this becomes enp2s0 there.
+ocp4_workload_rhoso_deployment_nfs_server_interface: "eth1"
+ocp4_workload_rhoso_deployment_nfs_server_connection: "static-eth1"
 ocp4_workload_rhoso_deployment_nfs_cinder_path: "/nfs/cinder"
 ocp4_workload_rhoso_deployment_nfs_glance_path: "/nfs/glance"
 ocp4_workload_rhoso_deployment_nfs_aap_path: "/nfs/aap"

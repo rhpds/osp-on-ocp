@@ -1,9 +1,38 @@
 ---
+# Upstream openstack-k8s-operators, not the Red Hat catalog.
+#
+# The index is public on quay.io, so none of the disconnected-install
+# machinery the downstream build needs applies here: no ImageDigestMirrorSet,
+# no mirrored registry, no pull secret, no registry credentials. The operand
+# images are public too (quay.io/openstack-s2i-containers).
+apiVersion: operators.coreos.com/v1alpha1
+kind: CatalogSource
+metadata:
+  name: openstack-operator-index
+  namespace: openstack-operators
+spec:
+  sourceType: grpc
+  image: quay.io/openstack-k8s-operators/openstack-operator-index:latest
+  displayName: Upstream OpenStack Operators
+  publisher: openstack-k8s-operators
+  updateStrategy:
+    registryPoll:
+      interval: 30m
+---
 apiVersion: operators.coreos.com/v1
 kind: OperatorGroup
 metadata:
   name: openstack
   namespace: openstack-operators
+spec:
+  # Empty targetNamespaces selects AllNamespaces, the only install mode
+  # openstack-operator supports. Naming the namespace here instead selects
+  # OwnNamespace, and the CSV then fails with
+  # "UnsupportedOperatorGroup: OwnNamespace InstallModeType not supported".
+  # Verify before changing:
+  #   oc get packagemanifest openstack-operator -n openstack-operators \
+  #     -o jsonpath='{.status.channels[0].currentCSVDesc.installModes}'
+  targetNamespaces: []
 ---
 apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription
@@ -13,8 +42,12 @@ metadata:
   name: openstack-operator
   namespace: openstack-operators
 spec:
-  channel: stable-v1.0
-  installPlanApproval: Manual
+  # Upstream publishes a single "alpha" channel; the downstream build used
+  # stable-v1.0. Confirm against the live catalog rather than assuming:
+  #   oc get packagemanifest openstack-operator -n openstack-operators \
+  #     -o jsonpath='{.status.defaultChannel}'
+  channel: alpha
+  installPlanApproval: Automatic
   name: openstack-operator
-  source: redhat-operators
-  sourceNamespace: openshift-marketplace
+  source: openstack-operator-index
+  sourceNamespace: openstack-operators
