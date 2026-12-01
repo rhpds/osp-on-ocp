@@ -59,7 +59,6 @@ spec:
     ansible:
       ansibleUser: cloud-user
       ansibleVarsFrom:
-      ansibleVarsFrom:
       # Only subscription-manager. The downstream node set also mounted a
       # redhat-registry secret with registry.redhat.io credentials; upstream
       # operand images are public on quay.io, so it is not needed and the
@@ -67,19 +66,45 @@ spec:
       - secretRef:
           name: subscription-manager
       ansibleVars:
-         # The redhat service registers the host, nothing more.
-         #
-         # rhc_repositories is deliberately NOT set. subscription-manager leaves
-         # rhsm.conf with manage_repos = 0 after registering, so it never writes
-         # /etc/yum.repos.d/redhat.repo, and the role's "Configure repositories"
-         # task then rejects every entry - including the "*" wildcard - with
-         # "<id> is not a valid repository ID". The rhc role cannot fix this:
-         # neither the role nor the redhat_subscription module it calls knows
-         # about manage_repos (grep the collection, there are zero matches), and
-         # the repository task runs immediately after registration, leaving no
-         # window to flip it. Repositories are enabled from edpm_bootstrap_command
-         # below instead, which runs later, in the bootstrap service.
+         rhc_server:
+           hostname: SATELLITE_URL
+           port: 443
+           insecure: SATELLITE_INSECURE
+         rhc_baseurl: https://SATELLITE_URL/pulp/repos
          rhc_release: 10.2
+         # RHEL 10 / RHOSO 19 equivalents of the RHOSO 18 list. Four changes
+         # beyond the version bump:
+         #
+         #   - No rhoso-19.0-for-rhel-10-x86_64-rpms. The downstream build
+         #     installs RPMs from the RHOSO repository; this node set runs the
+         #     upstream operators, whose payload is containers from
+         #     quay.io/openstack-s2i-containers. There is no upstream RPM
+         #     repository to enable.
+         #   - No highavailability. The 15 EDPM services complete without it;
+         #     add it back only if instance HA is enabled.
+         #   - rhceph-9-tools, not rhceph-7: edpm_libvirt installs ceph-common
+         #     unconditionally, and leaving this out fails download-cache with
+         #     "No package ceph-common available".
+         #   - Plain repositories rather than the -eus- variants. These are the
+         #     IDs verified on a registered RHEL 10.2 compute. If the Satellite
+         #     content view publishes EUS instead, use
+         #     rhel-10-for-x86_64-{baseos,appstream}-eus-rpms here.
+         #
+         # This works because the role registers against Satellite, which
+         # leaves rhsm.manage_repos at 1. Registering against the CDN with an
+         # activation key does not: the image ships manage_repos = 0,
+         # subscription-manager never writes /etc/yum.repos.d/redhat.repo, and
+         # every entry below - including the "*" wildcard - is then rejected
+         # with "<id> is not a valid repository ID". Neither the rhc role nor
+         # the redhat_subscription module it calls knows about manage_repos, so
+         # there is no way to flip it from here. In that case, drop
+         # rhc_repositories and rely on edpm_bootstrap_command below.
+         rhc_repositories:
+             - {name: "*", state: disabled}
+             - {name: "rhel-10-for-x86_64-baseos-rpms", state: enabled}
+             - {name: "rhel-10-for-x86_64-appstream-rpms", state: enabled}
+             - {name: "fast-datapath-for-rhel-10-x86_64-rpms", state: enabled}
+             - {name: "rhceph-9-tools-for-rhel-10-x86_64-rpms", state: enabled}
          # OVS package name on RHEL 10 / fast-datapath.
          edpm_ovs_packages:
              - openvswitch3.5
