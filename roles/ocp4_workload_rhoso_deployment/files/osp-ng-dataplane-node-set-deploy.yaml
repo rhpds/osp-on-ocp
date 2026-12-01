@@ -1,7 +1,7 @@
 apiVersion: dataplane.openstack.org/v1beta1
 kind: OpenStackDataPlaneNodeSet
 metadata:
-  name: openstack-edpm-compute-1
+  name: openstack-compute01
   namespace: openstack
 spec:
   env:
@@ -30,12 +30,12 @@ spec:
     - ctlplane
   preProvisioned: true
   nodes:
-      edpm-compute-1:
-        hostName: edpm-compute-1.sandbox-UUID-ocp4-cluster.svc.cluster.local
+      compute01:
+        hostName: compute01.lab.sandbox-UUID-ocp4-cluster.svc.cluster.local
         ansible:
           ansibleHost: 172.22.0.100
           ansibleVars:
-            fqdn_internal_api: edpm-compute-1.sandbox-UUID-ocp4-cluster.svc.cluster.local
+            fqdn_internal_api: compute01.lab.sandbox-UUID-ocp4-cluster.svc.cluster.local
         networks:
         - name: ctlplane
           subnetName: subnet1
