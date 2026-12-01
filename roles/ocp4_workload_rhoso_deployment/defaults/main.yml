@@ -125,6 +125,30 @@ ocp4_workload_rhoso_deployment_nfs_server_ip: "172.18.0.13"
 # images use predictable names, so this becomes enp2s0 there.
 ocp4_workload_rhoso_deployment_nfs_server_interface: "eth1"
 ocp4_workload_rhoso_deployment_nfs_server_connection: "static-eth1"
+
+# ============================================================================
+# Compute and bastion interfaces
+# ============================================================================
+# Leave both empty to detect by position: the first ethernet device is
+# management, the second is control plane. That is what the previously
+# hardcoded eth0/eth1 meant, and position survives the RHEL 9 -> RHEL 10
+# rename to predictable names (enp1s0, enp2s0) while the names do not.
+# Set them to pin specific devices.
+ocp4_workload_rhoso_deployment_compute_mgmt_interface: ""
+ocp4_workload_rhoso_deployment_compute_ctlplane_interface: ""
+ocp4_workload_rhoso_deployment_compute_ctlplane_connection: "static-ctlplane"
+ocp4_workload_rhoso_deployment_compute_mgmt_connection: "mgmt-dhcp"
+
+# Resolver handed to the compute's control plane connection. This is the
+# dnsmasq-dns LoadBalancer address from the ctlplane MetalLB pool, so it only
+# answers once the control plane is up; the compute cannot resolve anything
+# through it before then.
+ocp4_workload_rhoso_deployment_ctlplane_dns: "172.22.0.89"
+
+# The bastion runs RHEL 9, where eth1 is correct. Change this if its image
+# ever moves to RHEL 10.
+ocp4_workload_rhoso_deployment_bastion_external_interface: "eth1"
+ocp4_workload_rhoso_deployment_bastion_external_connection: "static-eth1"
 ocp4_workload_rhoso_deployment_nfs_cinder_path: "/nfs/cinder"
 ocp4_workload_rhoso_deployment_nfs_glance_path: "/nfs/glance"
 ocp4_workload_rhoso_deployment_nfs_aap_path: "/nfs/aap"

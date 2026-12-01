@@ -11,54 +11,66 @@
   delegate_to: "{{ ocp4_workload_rhoso_deployment_compute_host }}"
   become: true
 
-- name: Configure static eth1 interface for control plane
+- name: Resolve the compute interface names
+  ansible.builtin.include_tasks: detect_compute_interfaces.yml
+
+- name: Configure the control plane interface on compute
   ansible.builtin.command:
     cmd: >-
-      nmcli con add con-name "static-eth1" ifname eth1
+      nmcli con add
+      con-name "{{ ocp4_workload_rhoso_deployment_compute_ctlplane_connection }}"
+      ifname {{ _ocp4_workload_rhoso_deployment_ctlplane_iface }}
       type ethernet ip4 {{ ocp4_workload_rhoso_deployment_compute_nodes[0].ctlplane_ip }}/24
-      ipv4.dns "172.22.0.89"
+      ipv4.dns "{{ ocp4_workload_rhoso_deployment_ctlplane_dns }}"
   delegate_to: "{{ ocp4_workload_rhoso_deployment_compute_host }}"
   become: true
-  register: _ocp4_workload_rhoso_deployment_compute_eth1
+  register: _ocp4_workload_rhoso_deployment_compute_ctlplane
   changed_when: >-
     'Connection successfully added' in
-    (_ocp4_workload_rhoso_deployment_compute_eth1.stdout | default(''))
+    (_ocp4_workload_rhoso_deployment_compute_ctlplane.stdout | default(''))
   failed_when: >-
-    _ocp4_workload_rhoso_deployment_compute_eth1.rc != 0 and
-    'already exists' not in (_ocp4_workload_rhoso_deployment_compute_eth1.stderr | default(''))
+    _ocp4_workload_rhoso_deployment_compute_ctlplane.rc != 0 and
+    'already exists' not in (_ocp4_workload_rhoso_deployment_compute_ctlplane.stderr | default(''))
 
-- name: Activate static-eth1 connection on compute
+- name: Activate the control plane connection on compute
   ansible.builtin.command:
-    cmd: nmcli con up "static-eth1"
+    cmd: >-
+      nmcli con up "{{ ocp4_workload_rhoso_deployment_compute_ctlplane_connection }}"
   delegate_to: "{{ ocp4_workload_rhoso_deployment_compute_host }}"
   become: true
   changed_when: true
 
-- name: Configure eth0 DHCP connection on compute
+- name: Configure the management DHCP connection on compute
   ansible.builtin.command:
     cmd: >-
-      nmcli con add con-name "eth0-dhcp" ifname eth0
+      nmcli con add
+      con-name "{{ ocp4_workload_rhoso_deployment_compute_mgmt_connection }}"
+      ifname {{ _ocp4_workload_rhoso_deployment_mgmt_iface }}
       type ethernet ipv4.method auto ipv6.method ignore
   delegate_to: "{{ ocp4_workload_rhoso_deployment_compute_host }}"
   become: true
-  register: _ocp4_workload_rhoso_deployment_compute_eth0
+  register: _ocp4_workload_rhoso_deployment_compute_mgmt
   changed_when: >-
     'Connection successfully added' in
-    (_ocp4_workload_rhoso_deployment_compute_eth0.stdout | default(''))
+    (_ocp4_workload_rhoso_deployment_compute_mgmt.stdout | default(''))
   failed_when: >-
-    _ocp4_workload_rhoso_deployment_compute_eth0.rc != 0 and
-    'already exists' not in (_ocp4_workload_rhoso_deployment_compute_eth0.stderr | default(''))
+    _ocp4_workload_rhoso_deployment_compute_mgmt.rc != 0 and
+    'already exists' not in (_ocp4_workload_rhoso_deployment_compute_mgmt.stderr | default(''))
 
-- name: Activate eth0-dhcp connection on compute
+- name: Activate the management connection on compute
   ansible.builtin.command:
-    cmd: nmcli con up "eth0-dhcp"
+    cmd: >-
+      nmcli con up "{{ ocp4_workload_rhoso_deployment_compute_mgmt_connection }}"
   delegate_to: "{{ ocp4_workload_rhoso_deployment_compute_host }}"
   become: true
   changed_when: true
 
-- name: Set stable ID for eth0 connection on compute
+- name: Set stable ID for the management connection on compute
   ansible.builtin.command:
-    cmd: nmcli con mod eth0-dhcp connection.stable-id user-set
+    cmd: >-
+      nmcli con mod
+      "{{ ocp4_workload_rhoso_deployment_compute_mgmt_connection }}"
+      connection.stable-id user-set
   delegate_to: "{{ ocp4_workload_rhoso_deployment_compute_host }}"
   become: true
   changed_when: true

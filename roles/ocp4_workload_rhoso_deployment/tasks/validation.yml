@@ -2,7 +2,9 @@
 - name: Configure bastion external network interface
   ansible.builtin.command:
     cmd: >-
-      nmcli con add con-name "static-eth1" ifname eth1
+      nmcli con add
+      con-name "{{ ocp4_workload_rhoso_deployment_bastion_external_connection }}"
+      ifname {{ ocp4_workload_rhoso_deployment_bastion_external_interface }}
       type ethernet ip4 {{ ocp4_workload_rhoso_deployment_bastion_external_ip }}/16
   become: true
   register: _ocp4_workload_rhoso_deployment_bastion_nmcli
@@ -16,7 +18,8 @@
 
 - name: Activate bastion external network connection
   ansible.builtin.command:
-    cmd: nmcli con up "static-eth1"
+    cmd: >-
+      nmcli con up "{{ ocp4_workload_rhoso_deployment_bastion_external_connection }}"
   become: true
   changed_when: true
   delegate_to: "{{ ocp4_workload_rhoso_deployment_bastion_host }}"

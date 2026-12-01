@@ -1,0 +1,61 @@
+---
+# Resolve the compute's management and control-plane interface names.
+#
+# These used to be hardcoded as eth0 and eth1, which only holds on RHEL 9
+# images. RHEL 10 images use predictable names (enp1s0, enp2s0, ...), and
+# "nmcli con add ... ifname eth1" against a missing device succeeds while the
+# following "nmcli con up" fails with:
+#
+#   Error: Connection activation failed: No suitable device found for this
+#   connection (device enp1s0 not available because profile is not compatible
+#   with device (mismatching interface name)).
+#
+# Detect by position rather than by name. That is what eth0/eth1 always meant
+# on these CNV guests: the first NIC is management, the second is ctlplane.
+# Position survives the rename, names do not. Set
+# ocp4_workload_rhoso_deployment_compute_mgmt_interface and
+# ocp4_workload_rhoso_deployment_compute_ctlplane_interface explicitly to
+# override.
+
+- name: List ethernet interfaces on the compute
+  ansible.builtin.command:
+    cmd: ls -1 /sys/class/net
+  delegate_to: "{{ ocp4_workload_rhoso_deployment_compute_host }}"
+  register: _ocp4_workload_rhoso_deployment_compute_netdevs
+  changed_when: false
+
+- name: Select the management and control plane interfaces
+  vars:
+    _devs: >-
+      {{ _ocp4_workload_rhoso_deployment_compute_netdevs.stdout_lines
+         | reject('match', '^(lo|br-|ovs|genev|virbr|docker|veth|tun|bond)')
+         | list | sort }}
+  ansible.builtin.set_fact:
+    _ocp4_workload_rhoso_deployment_mgmt_iface: >-
+      {{ ocp4_workload_rhoso_deployment_compute_mgmt_interface
+         | default(_devs[0] | default(''), true) }}
+    _ocp4_workload_rhoso_deployment_ctlplane_iface: >-
+      {{ ocp4_workload_rhoso_deployment_compute_ctlplane_interface
+         | default(_devs[1] | default(''), true) }}
+    _ocp4_workload_rhoso_deployment_compute_devs: "{{ _devs }}"
+
+- name: Fail when the compute does not expose two usable interfaces
+  ansible.builtin.fail:
+    msg: >-
+      Could not determine the compute interfaces. Found
+      {{ _ocp4_workload_rhoso_deployment_compute_devs }} on
+      {{ ocp4_workload_rhoso_deployment_compute_host }}; at least two ethernet
+      devices are required (management plus control plane). Set
+      ocp4_workload_rhoso_deployment_compute_mgmt_interface and
+      ocp4_workload_rhoso_deployment_compute_ctlplane_interface explicitly.
+  when: >-
+    _ocp4_workload_rhoso_deployment_mgmt_iface | length == 0 or
+    _ocp4_workload_rhoso_deployment_ctlplane_iface | length == 0
+
+- name: Display the resolved compute interfaces
+  ansible.builtin.debug:
+    msg: >-
+      compute interfaces: management
+      {{ _ocp4_workload_rhoso_deployment_mgmt_iface }}, control plane
+      {{ _ocp4_workload_rhoso_deployment_ctlplane_iface }}
+      (from {{ _ocp4_workload_rhoso_deployment_compute_devs }})
