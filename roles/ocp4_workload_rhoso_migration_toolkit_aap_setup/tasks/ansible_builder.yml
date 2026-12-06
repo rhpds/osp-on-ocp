@@ -4,6 +4,9 @@
   ansible.builtin.dnf:
     name:
     - ansible-builder
+    # ansible-builder does not require podman, but every task below shells
+    # out to it. On a bastion without it the login failed with a bare ENOENT.
+    - podman
     - python3.11-setuptools
     state: present
   delegate_to: bastion
@@ -105,15 +108,37 @@
   changed_when: false
   delegate_to: bastion
 
+# The token is fed on stdin instead of as -p, so it never appears in argv
+# (readable in /proc by any user on the bastion while the command runs) and
+# never reaches the command module's result dict.
 - name: Authenticate to registry.redhat.io
   ansible.builtin.command:
     cmd: >-
       podman login registry.redhat.io
-      -u "{{ ocp4_workload_rhoso_migration_toolkit_aap_setup_registry_username }}"
-      -p "{{ ocp4_workload_rhoso_migration_toolkit_aap_setup_registry_password }}"
+      -u {{ ocp4_workload_rhoso_migration_toolkit_aap_setup_registry_username | quote }}
+      --password-stdin
+    stdin: "{{ ocp4_workload_rhoso_migration_toolkit_aap_setup_registry_password }}"
+    stdin_add_newline: false
   when: _ocp4_workload_migration_podman_auth.rc != 0
+  register: _ocp4_workload_migration_podman_login
+  failed_when: false
+  changed_when: _ocp4_workload_migration_podman_login.rc == 0
   no_log: true
   delegate_to: bastion
+
+# no_log above hides the whole result, which is why the previous failure showed
+# only "censored ... no_log: true" with no way to tell an expired service
+# account from a missing podman or blocked egress. Re-raise just the exit code
+# and podman's own message. Neither can carry the token: it went in on stdin.
+- name: Fail with the registry login error
+  ansible.builtin.fail:
+    msg: >-
+      podman login registry.redhat.io failed
+      (rc={{ _ocp4_workload_migration_podman_login.rc }}):
+      {{ (_ocp4_workload_migration_podman_login.stderr | default('')) | trim }}
+  when:
+  - _ocp4_workload_migration_podman_auth.rc != 0
+  - _ocp4_workload_migration_podman_login.rc | default(0) != 0
 
 - name: Build execution environment with ansible-builder
   ansible.builtin.command:
