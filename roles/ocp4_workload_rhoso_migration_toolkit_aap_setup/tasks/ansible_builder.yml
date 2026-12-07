@@ -23,9 +23,20 @@
       ---
       version: 3
 
+      # UBI on registry.access.redhat.com, which serves anonymously, instead of
+      # ee-minimal on registry.redhat.io, which needs a service account. That
+      # login was the one credentialed step in this role and the only thing it
+      # gated was this pull.
+      #
+      # Building on a bare base rather than an AAP execution environment is
+      # already what the rest of this file is set up for: package_manager_path
+      # points at microdnf, python_interpreter installs python3.12, and
+      # ansible-core and ansible-runner come in over pip. ee-minimal ships all
+      # three, so those settings were doing nothing before; on ubi-minimal they
+      # are what makes the image usable.
       images:
         base_image:
-          name: registry.redhat.io/ansible-automation-platform-25/ee-minimal-rhel9:latest
+          name: registry.access.redhat.com/ubi9/ubi-minimal:9.8
 
       options:
         package_manager_path: /usr/bin/microdnf
@@ -96,24 +107,12 @@
   delegate_to: bastion
 
 # --- Build the execution environment ---
-
-- name: Check if podman is authenticated to registry.redhat.io
-  ansible.builtin.command:
-    cmd: podman login --get-login registry.redhat.io
-  register: _ocp4_workload_migration_podman_auth
-  failed_when: false
-  changed_when: false
-  delegate_to: bastion
-
-- name: Authenticate to registry.redhat.io
-  ansible.builtin.command:
-    cmd: >-
-      podman login registry.redhat.io
-      -u "{{ ocp4_workload_rhoso_migration_toolkit_aap_setup_registry_username }}"
-      -p "{{ ocp4_workload_rhoso_migration_toolkit_aap_setup_registry_password }}"
-  when: _ocp4_workload_migration_podman_auth.rc != 0
-  no_log: true
-  delegate_to: bastion
+#
+# No registry.redhat.io login here any more. The base image moved to
+# registry.access.redhat.com, which serves UBI anonymously, so the build needs
+# no credentials. The only login left in this file is the one to the AAP
+# internal registry further down, which authenticates with the Hub admin
+# password rather than a Red Hat service account.
 
 - name: Build execution environment with ansible-builder
   ansible.builtin.command:

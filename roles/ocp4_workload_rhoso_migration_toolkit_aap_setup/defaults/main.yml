@@ -71,8 +71,10 @@ ocp4_workload_rhoso_migration_toolkit_aap_setup_openstack_namespace: "openstack"
 # ============================================================================
 # Credentials
 # ============================================================================
-ocp4_workload_rhoso_migration_toolkit_aap_setup_registry_username: "{{ ocp4_workload_rhoso_deployment_registry_username | default('') }}"
-ocp4_workload_rhoso_migration_toolkit_aap_setup_registry_password: "{{ ocp4_workload_rhoso_deployment_registry_password | default('') }}"
+# _registry_username / _registry_password are gone. They existed only to log
+# in to registry.redhat.io for the execution-environment base image, which now
+# comes from registry.access.redhat.com and needs no credentials. Callers may
+# still set them; nothing reads them.
 
 # ============================================================================
 # VMware credentials (provided via inventory or extra vars)
