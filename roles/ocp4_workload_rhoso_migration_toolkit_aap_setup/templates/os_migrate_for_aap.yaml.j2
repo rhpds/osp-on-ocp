@@ -46,6 +46,13 @@ dst_cloud:
     password: openstack
   region_name: regionOne
   interface: public
-  insecure: true
+  # Not "insecure". os_migrate.vmware_migration_kit's prelude role validates
+  # dst_cloud against an argument spec that accepts only auth, cacert,
+  # interface, region_name, identity_api_version, block_storage_api_version
+  # and openstack_insecure. An "insecure" key fails preflight before any
+  # migration work starts:
+  #   Validation of arguments failed: dst_cloud.insecure.
+  # Both keys used to be set here, so the valid one was masking the invalid
+  # one only for as long as the collection still tolerated it.
   openstack_insecure: true
   identity_api_version: 3
