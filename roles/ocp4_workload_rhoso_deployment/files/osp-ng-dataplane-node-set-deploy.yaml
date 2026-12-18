@@ -59,12 +59,20 @@ spec:
     ansible:
       ansibleUser: cloud-user
       ansibleVarsFrom:
-      # Only subscription-manager. The downstream node set also mounted a
-      # redhat-registry secret with registry.redhat.io credentials; upstream
-      # operand images are public on quay.io, so it is not needed and the
-      # role no longer has to be given a registry username and password.
+      # Both secrets, unlike the upstream branch. The 19.0 beta operand images
+      # come from registry.redhat.io, so the EDPM nodes need credentials to
+      # pull them: redhat-registry carries edpm_container_registry_logins.
+      #
+      # data_plane.yml creates that secret only when
+      # ocp4_workload_rhoso_deployment_registry_username and _registry_password
+      # are both non-empty; agnosticv's common.yaml supplies them. If they are
+      # left unset the secret is never created and this secretRef makes the
+      # node set fail to resolve, which is preferable to silently falling back
+      # to anonymous pulls that cannot work against registry.redhat.io.
       - secretRef:
           name: subscription-manager
+      - secretRef:
+          name: redhat-registry
       ansibleVars:
          rhc_server:
            hostname: SATELLITE_URL
@@ -129,10 +137,17 @@ spec:
          # fast-datapath carries openvswitch3.5; rhceph-9-tools carries
          # ceph-common, which edpm_libvirt installs - leaving it out fails
          # download-cache with "No package ceph-common available".
-         # No policy.json exception here, unlike the RHOSO beta node set: that
-         # one existed because mirrored pre-GA registry.redhat.io images carry
-         # no sigstore signature. Upstream pulls from quay.io, which the default
-         # policy already accepts.
+         #
+         # UNVERIFIED on this branch: container image signatures. The upstream
+         # branch needed no policy.json exception because quay.io images are
+         # accepted by the default policy, but the earlier RHOSO beta node set
+         # did need one - pre-GA registry.redhat.io images carry no sigstore
+         # signature. This build is pre-GA and comes from registry.redhat.io,
+         # so that applies again whenever the host policy requires signatures.
+         # It has not been reproduced here because no deployment has run
+         # against this index yet. If podman pulls fail on the compute with a
+         # signature or policy rejection, add the /etc/containers/policy.json
+         # exception back rather than assuming the repo list is at fault.
          edpm_bootstrap_command: >-
            subscription-manager config --rhsm.manage_repos=1 &&
            subscription-manager refresh &&

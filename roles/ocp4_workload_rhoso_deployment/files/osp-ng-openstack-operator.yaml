@@ -1,10 +1,24 @@
 ---
-# Upstream openstack-k8s-operators, not the Red Hat catalog.
+# Downstream RHOSO 19.0 beta, published on registry.redhat.io.
 #
-# The index is public on quay.io, so none of the disconnected-install
-# machinery the downstream build needs applies here: no ImageDigestMirrorSet,
-# no mirrored registry, no pull secret, no registry credentials. The operand
-# images are public too (quay.io/openstack-s2i-containers).
+# This replaces the upstream quay.io/openstack-k8s-operators index used by the
+# rhoso-19-upstream branch. Two consequences follow from the registry change:
+#
+#   - The index and the operand images are no longer public. Pulling them
+#     relies on the cluster-wide pull secret, which on RHDP comes from
+#     ocp4_pull_secret and already carries registry.redhat.io credentials.
+#     That secret is distributed to every node, so no namespace-local
+#     imagePullSecret is needed for this CatalogSource.
+#   - The data plane needs registry.redhat.io credentials of its own, so the
+#     node set mounts the redhat-registry secret again. See
+#     osp-ng-dataplane-node-set-deploy.yaml.
+#
+# The tag is a dated beta build, not a floating tag, so there is nothing to
+# poll for; registryPoll is kept only so a retag of the same name is picked up.
+#
+# Tag confirmed against the ImageSetConfiguration used to mirror this build:
+#   catalog: registry.redhat.io/redhat/redhat-operator-index:v4.22-rhoso-19-beta-1797432685
+#   packages: [openstack-operator], defaultChannel: beta, channels: [beta]
 apiVersion: operators.coreos.com/v1alpha1
 kind: CatalogSource
 metadata:
@@ -12,9 +26,9 @@ metadata:
   namespace: openstack-operators
 spec:
   sourceType: grpc
-  image: quay.io/openstack-k8s-operators/openstack-operator-index:latest
-  displayName: Upstream OpenStack Operators
-  publisher: openstack-k8s-operators
+  image: registry.redhat.io/redhat/redhat-operator-index:v4.22-rhoso-19-beta-1797432685
+  displayName: RHOSO 19.0 Beta Operators
+  publisher: Red Hat
   updateStrategy:
     registryPoll:
       interval: 30m
@@ -42,11 +56,13 @@ metadata:
   name: openstack-operator
   namespace: openstack-operators
 spec:
-  # Upstream publishes a single "alpha" channel; the downstream build used
+  # "beta" for this index: it is both the default channel and the only one
+  # published for openstack-operator in the 19.0 beta build, per the
+  # ImageSetConfiguration above. Upstream used "alpha"; RHOSO 18.0 GA used
   # stable-v1.0. Confirm against the live catalog rather than assuming:
   #   oc get packagemanifest openstack-operator -n openstack-operators \
   #     -o jsonpath='{.status.defaultChannel}'
-  channel: alpha
+  channel: beta
   installPlanApproval: Automatic
   name: openstack-operator
   source: openstack-operator-index
