@@ -137,17 +137,6 @@ spec:
          # fast-datapath carries openvswitch3.5; rhceph-9-tools carries
          # ceph-common, which edpm_libvirt installs - leaving it out fails
          # download-cache with "No package ceph-common available".
-         #
-         # UNVERIFIED on this branch: container image signatures. The upstream
-         # branch needed no policy.json exception because quay.io images are
-         # accepted by the default policy, but the earlier RHOSO beta node set
-         # did need one - pre-GA registry.redhat.io images carry no sigstore
-         # signature. This build is pre-GA and comes from registry.redhat.io,
-         # so that applies again whenever the host policy requires signatures.
-         # It has not been reproduced here because no deployment has run
-         # against this index yet. If podman pulls fail on the compute with a
-         # signature or policy rejection, add the /etc/containers/policy.json
-         # exception back rather than assuming the repo list is at fault.
          edpm_bootstrap_command: >-
            subscription-manager config --rhsm.manage_repos=1 &&
            subscription-manager refresh &&
