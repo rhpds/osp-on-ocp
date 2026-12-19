@@ -132,6 +132,40 @@ spec:
              - parted
              - xfsprogs
              - util-linux
+         # WORKAROUND for OSPRH-41720 - remove once that is fixed and released.
+         #
+         # OpenStackVersion pins edpmNodeExporterImage to the OpenShift 4.22
+         # build, registry.redhat.io/openshift4/ose-prometheus-node-exporter-rhel9,
+         # which is node_exporter 1.10.2. That build added an "accelerator"
+         # collector that is enabled by default and reads
+         # /var/node_exporter/accelerators_collector_config/config.yaml - a path
+         # that does not exist in the image. node_exporter panics ~330ms after
+         # start, systemd gives up after 5 restarts, and the telemetry service
+         # then fails with 'no such container "node_exporter"', taking the whole
+         # OpenStackDataPlaneDeployment to its backoff limit. 15 of the 16 EDPM
+         # services complete; only telemetry fails.
+         #
+         # This list is the default collector set the role would pass anyway,
+         # plus --no-collector.accelerator. It is the workaround documented on
+         # OSPRH-41720; keep it in sync with the role default if that changes.
+         edpm_telemetry_node_exporter_extra_args:
+             - --collector.systemd
+             - '--collector.systemd.unit-include=(edpm_.*|ovs.*|openvswitch|virt.*|rsyslog)\.service'
+             - --no-collector.dmi
+             - --no-collector.entropy
+             - --no-collector.thermal_zone
+             - --no-collector.time
+             - --no-collector.timex
+             - --no-collector.uname
+             - --no-collector.stat
+             - --no-collector.hwmon
+             - --no-collector.os
+             - --no-collector.selinux
+             - --no-collector.textfile
+             - --no-collector.powersupplyclass
+             - --no-collector.pressure
+             - --no-collector.rapl
+             - --no-collector.accelerator
          # Registration leaves manage_repos = 0, so turn it back on and enable
          # the repos by hand. The host arrives with only baseos and appstream.
          # fast-datapath carries openvswitch3.5; rhceph-9-tools carries
